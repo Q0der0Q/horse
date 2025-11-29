@@ -25,6 +25,40 @@ static bool inBounds(int r, int c, int H, int W) {
 // 线性化坐标
 static int x(int r, int c, int W) { return r * W + c; }
 
+// 字符串处理和输入校验工具，限制输入为正整数且无多余字符，防止奇怪字符
+static inline std::string trimStr(const std::string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && isspace((unsigned char)s[a])) ++a;
+    while (b > a && isspace((unsigned char)s[b - 1])) --b;
+    return s.substr(a, b - a);
+}
+
+static bool isDigitsOnly(const std::string& s) {
+    if (s.empty()) return false;
+    for (char ch : s) {
+        if (ch < '0' || ch > '9') return false; // 只接受数字
+    }
+    return true;
+}
+
+static bool parseTwoPositiveInts(const std::string& line, int& a, int& b, int maxLimit = 100) {
+    std::string t = trimStr(line);
+    std::istringstream iss(t);
+    std::string s1, s2, extra;
+    if (!(iss >> s1 >> s2)) return false; // 必须有且只有两个 token
+    if (iss >> extra) return false;       // 不能有多余内容
+    if (!isDigitsOnly(s1) || !isDigitsOnly(s2)) return false; // 含有奇怪字符或负号、小数点等
+    try {
+        long long aa = std::stoll(s1);
+        long long bb = std::stoll(s2);
+        if (aa < 1 || bb < 1 || aa > maxLimit || bb > maxLimit) return false;
+        a = (int)aa; b = (int)bb;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 // 计算当前位置的可走下一步数量（在界且未访问）
 static int accessibleTarget(int r, int c, int H, int W, const vector<int>& visitedPos) {
     int d = 0;
@@ -136,30 +170,44 @@ static void printBoard(const vector<int>& path, int H, int W) {
 int main() {
     // 默认中国象棋棋盘大小：10行×9列
     int H = 10, W = 9;
+    const int MAX_HW = 50; // 限制最大行列，防止输入过大导致计算不可控
     cout << "棋盘大小(行 列)，直接回车使用默认(10 9): " << flush;
-    string line; getline(cin, line);
-    if (!line.empty()) {
-        istringstream iss(line);
+    string line;
+    while (true) {
+        if (!getline(cin, line)) return 0; // 输入流异常
+        if (line.empty()) { // 直接回车使用默认
+            H = 10; W = 9; break;
+        }
         int h, w;
-        if (iss >> h >> w) {
-            H = h; W = w;
+        if (parseTwoPositiveInts(line, h, w, MAX_HW)) {
+            H = h; W = w; break;
+        } else {
+            cout << "输入格式错误；请输入两个正整数（范围1.." << MAX_HW << "），或直接回车使用默认(10 9): " << flush;
         }
     }
 
     // 起点（1基）
-    cout << "请输入起点(行 列，1基)：" << flush;
-    string line2; getline(cin, line2);
-    while (line2.empty()) { // 若上一步读取了换行，这里再读一次
-        getline(cin, line2);
+    cout << "请输入起点(行 列，1基): " << flush;
+    string line2;
+    int r1 = -1, c1 = -1;
+    while (true) {
+        if (!getline(cin, line2)) return 0;
+        if (line2.empty()) { // 允许空行但要求重新输入
+            cout << "请输入起点(行 列，1基): " << flush;
+            continue;
+        }
+        int rr, cc;
+        if (!parseTwoPositiveInts(line2, rr, cc, max(H, W))) {
+            cout << "输入格式错误；请输入两个正整数(行 列，1基)，范围 1.." << max(H, W) << ": " << flush;
+            continue;
+        }
+        if (rr < 1 || rr > H || cc < 1 || cc > W) {
+            cout << "起点越界，请在 1.." << H << " 和 1.." << W << " 范围内输入: " << flush;
+            continue;
+        }
+        r1 = rr; c1 = cc; break;
     }
-    long long r1 = -1, c1 = -1; {
-        istringstream iss(line2);
-        iss >> r1 >> c1;
-    }
-    if (r1 < 1 || r1 > H || c1 < 1 || c1 > W) {
-        cout << "起点越界" << '\n';
-        return 0;
-    }
+
     Pos s0{ (int)(r1 - 1), (int)(c1 - 1) }; // 转0基
 
     vector<int> path;
